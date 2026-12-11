@@ -1,0 +1,5 @@
+# Normaliza los saltos de línea para que Windows no ensucie los commits ni el lint.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary

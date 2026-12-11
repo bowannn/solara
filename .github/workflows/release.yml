@@ -1,0 +1,35 @@
+name: Release
+
+# Se ejecuta al subir una etiqueta que empiece por "v" (por ejemplo v0.1.0).
+# Compila el instalador de Windows y lo publica en la pestaña Releases.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Compilar instalador
+        run: npm run build:win -- --publish never
+
+      - name: Publicar release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*-setup.exe
+            dist/latest.yml
+          generate_release_notes: true

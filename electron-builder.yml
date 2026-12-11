@@ -1,5 +1,5 @@
-appId: com.electron.app
-productName: solara
+appId: com.bowan.solara
+productName: Solara
 directories:
   buildResources: build
 files:
@@ -13,7 +13,11 @@ asarUnpack:
   - resources/**
 win:
   executableName: solara
+  target:
+    - nsis
 nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
@@ -39,7 +43,6 @@ appImage:
   artifactName: ${name}-${version}.${ext}
 npmRebuild: false
 publish:
-  provider: generic
-  url: https://example.com/auto-updates
-electronDownload:
-  mirror: https://npmmirror.com/mirrors/electron/
+  provider: github
+  owner: bowannn
+  repo: solara
