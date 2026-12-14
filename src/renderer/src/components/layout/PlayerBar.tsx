@@ -14,20 +14,45 @@ import {
 import { Cover } from '@renderer/components/ui/Cover'
 import { IconButton } from '@renderer/components/ui/IconButton'
 import { Slider } from '@renderer/components/ui/Slider'
+import { hueFor } from '@renderer/lib/catalog'
+import { coverUrl } from '@renderer/lib/cover'
 import { formatTime } from '@renderer/lib/format'
+import { useNavStore } from '@renderer/store/navStore'
 import { usePlayerStore } from '@renderer/store/playerStore'
 
 function NowPlaying(): React.JSX.Element {
   const track = usePlayerStore((state) => state.queue[state.currentIndex])
-  const isFavorite = usePlayerStore((state) => state.favoriteIds.includes(track.id))
+  const isFavorite = usePlayerStore((state) => {
+    const current = state.queue[state.currentIndex]
+    return current ? state.favoriteIds.includes(current.id) : false
+  })
   const toggleFavorite = usePlayerStore((state) => state.toggleFavorite)
+  const openArtist = useNavStore((state) => state.openArtist)
+
+  if (!track) {
+    return (
+      <div className="flex min-w-0 items-center gap-3">
+        <Cover hue={200} className="h-14 w-14 opacity-40" />
+        <p className="text-sm text-faint">Nada en reproducción</p>
+      </div>
+    )
+  }
 
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <Cover hue={track.hue} className="h-14 w-14" />
+      <Cover
+        src={coverUrl(track.coverFile)}
+        hue={hueFor(`${track.albumArtist}\u0000${track.album}`)}
+        className="h-14 w-14"
+      />
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold">{track.title}</p>
-        <p className="truncate text-xs text-muted">{track.artist}</p>
+        <button
+          onClick={() => openArtist(track.albumArtist)}
+          className="block max-w-full truncate text-left text-xs text-muted hover:text-text hover:underline"
+        >
+          {track.artist}
+        </button>
       </div>
       <IconButton
         label={isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
@@ -49,19 +74,24 @@ function Controls(): React.JSX.Element {
   const repeat = usePlayerStore((state) => state.repeat)
   const { togglePlay, next, previous, seek, toggleShuffle, cycleRepeat } = usePlayerStore.getState()
 
+  const disabled = !track
+  const duration = track && track.duration > 0 ? track.duration : 0
+
   return (
     <div className="flex flex-col items-center gap-1">
       <div className="flex items-center gap-2">
         <IconButton label="Aleatorio" size="sm" active={shuffle} onClick={toggleShuffle}>
           <Shuffle className="h-4 w-4" />
         </IconButton>
-        <IconButton label="Anterior" onClick={previous}>
+        <IconButton label="Anterior" disabled={disabled} onClick={previous}>
           <SkipBack className="h-5 w-5" fill="currentColor" />
         </IconButton>
         <IconButton
           label={isPlaying ? 'Pausar' : 'Reproducir'}
           size="lg"
           variant="accent"
+          disabled={disabled}
+          className="disabled:opacity-40 disabled:hover:scale-100"
           onClick={togglePlay}
         >
           {isPlaying ? (
@@ -70,7 +100,7 @@ function Controls(): React.JSX.Element {
             <Play className="h-5 w-5 translate-x-px" fill="currentColor" />
           )}
         </IconButton>
-        <IconButton label="Siguiente" onClick={next}>
+        <IconButton label="Siguiente" disabled={disabled} onClick={next}>
           <SkipForward className="h-5 w-5" fill="currentColor" />
         </IconButton>
         <IconButton
@@ -85,16 +115,16 @@ function Controls(): React.JSX.Element {
 
       <div className="flex w-full items-center gap-3">
         <span className="w-10 text-right text-xs text-muted tabular-nums">
-          {formatTime(position)}
+          {formatTime(disabled ? 0 : position)}
         </span>
         <Slider
           label="Progreso de la canción"
-          value={position}
-          max={track.duration}
+          value={disabled ? 0 : Math.min(position, duration)}
+          max={duration}
           step={1}
           onChange={seek}
         />
-        <span className="w-10 text-xs text-muted tabular-nums">{formatTime(track.duration)}</span>
+        <span className="w-10 text-xs text-muted tabular-nums">{formatTime(duration)}</span>
       </div>
     </div>
   )

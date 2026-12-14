@@ -1,10 +1,11 @@
 import { create } from 'zustand'
-import { MOCK_TRACKS, type Track } from '@renderer/data/mockTracks'
+import type { Track } from '@shared/types'
 
 export type RepeatMode = 'off' | 'all' | 'one'
 
 interface PlayerState {
   queue: Track[]
+  /** Posición de la canción actual en la cola; -1 si no hay ninguna */
   currentIndex: number
   isPlaying: boolean
   /** Segundo actual dentro de la canción */
@@ -16,7 +17,8 @@ interface PlayerState {
   repeat: RepeatMode
   favoriteIds: string[]
 
-  playTrack: (id: string) => void
+  /** Reproduce una lista desde la canción `startIndex` */
+  playQueue: (tracks: Track[], startIndex?: number, options?: { shuffle?: boolean }) => void
   togglePlay: () => void
   next: () => void
   previous: () => void
@@ -59,15 +61,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     const nextIndex = pickNextIndex(queue.length, currentIndex, shuffle, repeat)
 
     if (nextIndex === null) {
-      set({ currentIndex: 0, position: 0, isPlaying: false })
+      set({ currentIndex: queue.length > 0 ? 0 : -1, position: 0, isPlaying: false })
     } else {
       set({ currentIndex: nextIndex, position: 0 })
     }
   }
 
   return {
-    queue: MOCK_TRACKS,
-    currentIndex: 0,
+    queue: [],
+    currentIndex: -1,
     isPlaying: false,
     position: 0,
     volume: 0.7,
@@ -76,18 +78,30 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     repeat: 'off',
     favoriteIds: [],
 
-    playTrack: (id) => {
-      const index = get().queue.findIndex((track) => track.id === id)
-      if (index === -1) return
-      set({ currentIndex: index, position: 0, isPlaying: true })
+    playQueue: (tracks, startIndex = 0, options) => {
+      if (tracks.length === 0) return
+      const index = Math.min(Math.max(startIndex, 0), tracks.length - 1)
+      set({
+        queue: tracks,
+        currentIndex: index,
+        position: 0,
+        isPlaying: true,
+        ...(options?.shuffle !== undefined ? { shuffle: options.shuffle } : {})
+      })
     },
 
-    togglePlay: () => set((state) => ({ isPlaying: !state.isPlaying })),
+    togglePlay: () => {
+      if (get().currentIndex === -1) return
+      set((state) => ({ isPlaying: !state.isPlaying }))
+    },
 
-    next: () => advance(),
+    next: () => {
+      if (get().currentIndex !== -1) advance()
+    },
 
     previous: () => {
       const { position, currentIndex } = get()
+      if (currentIndex === -1) return
       // Pasados 3 segundos, "anterior" reinicia la canción actual (como Spotify).
       if (position > 3 || currentIndex === 0) {
         set({ position: 0 })
@@ -123,8 +137,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       const track = queue[currentIndex]
       if (!track) return
 
+      // Si la canción no trae duración, se usa un minuto para que el reloj no se atasque.
+      const duration = track.duration > 0 ? track.duration : 60
       const newPosition = position + deltaSeconds
-      if (newPosition < track.duration) {
+      if (newPosition < duration) {
         set({ position: newPosition })
       } else if (repeat === 'one') {
         set({ position: 0 })

@@ -8,6 +8,7 @@ import {
   Settings,
   type LucideIcon
 } from 'lucide-react'
+import { ScanProgressBar } from '@renderer/components/ScanProgressBar'
 import { cn } from '@renderer/lib/cn'
 import { useNavStore, type ViewId } from '@renderer/store/navStore'
 
@@ -73,7 +74,10 @@ export function Sidebar(): React.JSX.Element {
         ))}
       </div>
 
-      <div className="mt-auto pt-3">
+      <div className="mt-auto flex flex-col gap-3 pt-3">
+        <div className="px-3 empty:hidden">
+          <ScanProgressBar />
+        </div>
         <NavItem entry={{ id: 'settings', label: 'Ajustes', icon: Settings }} />
       </div>
     </nav>

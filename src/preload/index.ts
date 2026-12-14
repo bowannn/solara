@@ -1,12 +1,25 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import type { ScanProgress, SolaraApi } from '../shared/types'
 
-// Custom APIs for renderer
-const api = {}
+// Funciones que la interfaz puede usar para hablar con el proceso principal.
+const api: SolaraApi = {
+  library: {
+    get: () => ipcRenderer.invoke('library:get'),
+    addFolders: () => ipcRenderer.invoke('library:add-folders'),
+    removeFolder: (path) => ipcRenderer.invoke('library:remove-folder', path),
+    rescan: () => ipcRenderer.invoke('library:rescan'),
+    onProgress: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, progress: ScanProgress): void =>
+        listener(progress)
+      ipcRenderer.on('library:progress', handler)
+      return () => {
+        ipcRenderer.removeListener('library:progress', handler)
+      }
+    }
+  }
+}
 
-// Use `contextBridge` APIs to expose Electron APIs to
-// renderer only if context isolation is enabled, otherwise
-// just add to the DOM global.
 if (process.contextIsolated) {
   try {
     contextBridge.exposeInMainWorld('electron', electronAPI)
@@ -15,8 +28,8 @@ if (process.contextIsolated) {
     console.error(error)
   }
 } else {
-  // @ts-ignore (define in dts)
+  // @ts-ignore (definido en index.d.ts)
   window.electron = electronAPI
-  // @ts-ignore (define in dts)
+  // @ts-ignore (definido en index.d.ts)
   window.api = api
 }
